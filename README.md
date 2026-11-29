@@ -23,6 +23,19 @@ DATA_SOURCE=demo uvicorn server:app  # offline demo data (UI pe DEMO banner dikh
 - API: `/api/analysis/{symbol}?interval=1d`, `/api/scan?symbols=A,B`, `/api/meta`
 - Chart library (TradingView Lightweight Charts 4.2.0, Apache-2.0) `web/vendor/` mein bundled hai — CDN ki zaroorat nahi
 
+## Web par deploy (public URL)
+**Render (free, sabse aasaan):**
+1. https://render.com par GitHub se sign up karo
+2. *New → Blueprint* → ye repo chuno, branch `ccr-4c87c480-ipv33t` (ya merge ke baad `main`)
+3. Render `render.yaml` padh kar khud build + deploy karega → `https://ai-market-xxxx.onrender.com`
+
+Free plan 15 min idle ke baad so jaata hai; pehli request ~30–60s leti hai.
+
+**Koi bhi Docker host (Railway, Fly.io, Google Cloud Run, VPS):** `Dockerfile` ready hai — `docker build -t ai-market . && docker run -p 8000:8000 ai-market`.
+Railway/Heroku-style hosts `Procfile` use karte hain. Sab `requirements-web.txt` (halki dependencies) install karte hain.
+
+Note: cloud servers se Yahoo Finance kabhi-kabhi rate-limit (HTTP 429) karta hai; tab kuch der baad data aayega.
+
 ## AI-Market (NSE connector version) — claude.ai artifact
 `artifact/ai-market-nse.html` claude.ai par Artifact ke roop mein chalta hai aur viewer ke **NSE MCP connectors**
 (`nse-bhavcopy`, `cm-market`) se seedha data leta hai — koi server ya API key nahi chahiye.

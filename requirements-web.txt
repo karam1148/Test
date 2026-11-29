@@ -1,0 +1,6 @@
+# Minimal dependencies for the hosted web app (server.py); Streamlit/Plotly are not needed there
+fastapi>=0.110
+uvicorn>=0.29
+yfinance>=0.2.40
+pandas>=2.0
+numpy>=1.26
