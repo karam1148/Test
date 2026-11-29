@@ -23,6 +23,14 @@ DATA_SOURCE=demo uvicorn server:app  # offline demo data (UI pe DEMO banner dikh
 - API: `/api/analysis/{symbol}?interval=1d`, `/api/scan?symbols=A,B`, `/api/meta`
 - Chart library (TradingView Lightweight Charts 4.2.0, Apache-2.0) `web/vendor/` mein bundled hai — CDN ki zaroorat nahi
 
+## AI-Market (NSE connector version) — claude.ai artifact
+`artifact/ai-market-nse.html` claude.ai par Artifact ke roop mein chalta hai aur viewer ke **NSE MCP connectors**
+(`nse-bhavcopy`, `cm-market`) se seedha data leta hai — koi server ya API key nahi chahiye.
+- History: `get_stock_history` (3 × 3 mahine daily OHLCV), split/bonus adjust via `get_corporate_actions`
+- Live: `cm_get_stock_quote` (har 60s, aaj ki candle update), `cm_get_index_quote` (NIFTY 50 / BANK / VIX), `nse_get_market_movers`
+- Signal engine JS mein port kiya gaya hai, rules `tracker/signals.py` jaise hi (same output verified)
+- Sirf daily timeframe (connector intraday candles nahi deta)
+
 ## Streamlit app (purana) — kya milta hai
 - **Watchlist scanner** — har stock ka signal (STRONG BUY / BUY / WAIT / SELL / STRONG SELL), SL, targets ek table mein
 - **Chart** — Candles + EMA 20/50/200 + SuperTrend + RSI + MACD, SL/Target lines ke saath

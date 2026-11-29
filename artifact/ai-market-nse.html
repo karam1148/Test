@@ -1,0 +1,623 @@
+<title>AI-Market</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: sticky search bar → index ticker strip → chart + verdict panel side by side → analysis, position, movers, scanner below */
+:root {
+  --bg: #f4f6f4; --surface: #ffffff; --ink: #14201b; --muted: #5b6a63; --line: #dce3df;
+  --accent: #0f6e5a; --accent-ink: #ffffff; --up: #11875d; --down: #c8372d; --wait: #7f8b85;
+  --up-soft: rgba(17,135,93,.12); --down-soft: rgba(200,55,45,.12); --wait-soft: rgba(127,139,133,.14);
+  --ema20: #2f6fd6; --ema50: #d9822b; --ema200: #8a4fbf; --bb: #6b8f86;
+  --f-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1412; --surface: #151d1a; --ink: #e4ebe7; --muted: #94a49c; --line: #26312d;
+  --accent: #3cc4a0; --accent-ink: #06231b; --up: #35c48f; --down: #ff6f62; --wait: #8e9a94;
+  --up-soft: rgba(53,196,143,.14); --down-soft: rgba(255,111,98,.14); --wait-soft: rgba(142,154,148,.16);
+  --ema20: #6ea2ff; --ema50: #f0a35b; --ema200: #b98cf0; --bb: #7fb3a6; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0e1412; --surface: #151d1a; --ink: #e4ebe7; --muted: #94a49c; --line: #26312d;
+  --accent: #3cc4a0; --accent-ink: #06231b; --up: #35c48f; --down: #ff6f62; --wait: #8e9a94;
+  --up-soft: rgba(53,196,143,.14); --down-soft: rgba(255,111,98,.14); --wait-soft: rgba(142,154,148,.16);
+  --ema20: #6ea2ff; --ema50: #f0a35b; --ema200: #b98cf0; --bb: #7fb3a6; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 var(--f-body); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.num { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+h1, h2 { font-family: var(--f-display); margin: 0; text-wrap: balance; }
+h2 { font-size: 15px; font-weight: 700; }
+.label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1240px; margin: 0 auto; }
+
+header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding-block: 10px; }
+.brand { display: flex; align-items: baseline; gap: 8px; }
+.brand h1 { font-size: 19px; letter-spacing: -.01em; }
+.brand span { color: var(--muted); font-size: 12px; }
+form.search { display: flex; gap: 8px; flex: 1 1 320px; max-width: 520px; min-width: 0; }
+input, select, button { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; min-width: 0; }
+input:focus-visible, select:focus-visible, button:focus-visible, .click:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+form.search input { flex: 1; text-transform: uppercase; }
+button { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; cursor: pointer; }
+button.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+.status { margin-left: auto; display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--wait); margin-right: 5px; }
+.dot.open { background: var(--up); }
+
+.ticker { display: flex; gap: 8px 22px; flex-wrap: wrap; padding-block: 8px; border-top: 1px solid var(--line); font-size: 13px; }
+.ticker .t { display: flex; gap: 8px; align-items: baseline; }
+.ticker .t b { font-weight: 600; }
+
+main { display: grid; gap: 16px; padding-block: 16px 28px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+.quotehead { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; margin-bottom: 10px; }
+.quotehead .sym { font-family: var(--f-display); font-size: 22px; font-weight: 700; }
+.quotehead .px { font-size: 22px; font-weight: 600; }
+.chg.up { color: var(--up); } .chg.down { color: var(--down); }
+.meta { color: var(--muted); font-size: 12px; }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.toggles label { display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; cursor: pointer; user-select: none; }
+.toggles input { margin: 0; accent-color: var(--accent); }
+.sw { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+#chart { height: 400px; }
+.pane { height: 120px; }
+.panehead { display: flex; justify-content: space-between; margin-top: 8px; }
+
+.verdict { display: grid; gap: 14px; align-content: start; }
+.pill { display: inline-block; font-family: var(--f-display); font-weight: 700; letter-spacing: .02em; border-radius: 10px; padding: 10px 14px; text-align: center; background: var(--wait-soft); color: var(--wait); font-size: 24px; }
+.pill.buy { background: var(--up-soft); color: var(--up); } .pill.sell { background: var(--down-soft); color: var(--down); }
+.votes { display: flex; gap: 6px; } .votes i { flex: 1; height: 8px; border-radius: 4px; background: var(--wait-soft); }
+.votes i.up { background: var(--up); } .votes i.down { background: var(--down); }
+dl.levels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 0; }
+dl.levels dt { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+dl.levels dd { margin: 0; font-size: 16px; font-weight: 600; }
+.sl { color: var(--down); } .tg { color: var(--up); }
+.plan { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+.warn { color: var(--down); font-size: 13px; margin: 0; padding-left: 18px; }
+
+ul.reasons { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+ul.reasons li { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed var(--line); padding-bottom: 6px; }
+.tag { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 9px; background: var(--wait-soft); color: var(--wait); white-space: nowrap; }
+.tag.up { background: var(--up-soft); color: var(--up); } .tag.down { background: var(--down-soft); color: var(--down); }
+table.kv { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+table.kv td { padding: 4px 0; border-bottom: 1px solid var(--line); } table.kv td:last-child { text-align: right; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.row input { width: 130px; }
+.note { font-size: 12px; color: var(--muted); }
+
+.movers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+.movers ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.click { cursor: pointer; border-radius: 6px; }
+.click:hover { background: var(--bg); }
+.movers li { display: flex; justify-content: space-between; padding: 4px 6px; font-size: 13px; }
+
+.scroll { overflow-x: auto; margin-top: 10px; }
+table.scan { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.scan th, table.scan td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.scan th { font-weight: 500; color: var(--muted); font-size: 12px; }
+table.scan th:first-child, table.scan td:first-child { text-align: left; }
+table.scan tr.click td:first-child { font-weight: 600; }
+
+.banner { border-radius: 10px; padding: 10px 14px; background: var(--down-soft); color: var(--ink); font-size: 13px; }
+.banner b { color: var(--down); }
+.empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+footer { color: var(--muted); font-size: 12px; text-align: center; padding-block: 0 24px; }
+@media (max-width: 900px) { .top, .split { grid-template-columns: 1fr; } #chart { height: 320px; } .status { margin-left: 0; } }
+@media (max-width: 480px) { .movers { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<header>
+  <div class="wrap bar">
+    <div class="brand"><h1>AI-Market</h1><span>NSE live</span></div>
+    <form class="search" id="searchForm" autocomplete="off">
+      <input id="q" list="symList" placeholder="Stock search karo, jaise RELIANCE" aria-label="NSE symbol" required>
+      <datalist id="symList"></datalist>
+      <button id="go">Analyze</button>
+    </form>
+    <div class="status">
+      <span><span class="dot" id="mktDot"></span><span id="mktText">—</span></span>
+      <span id="nseTime" class="num"></span>
+    </div>
+  </div>
+  <div class="wrap ticker" id="ticker" aria-label="Index quotes">
+    <span class="t"><span class="label">NIFTY 50</span><b class="num" id="ix0">—</b><span class="num chg" id="ix0c"></span></span>
+    <span class="t"><span class="label">NIFTY BANK</span><b class="num" id="ix1">—</b><span class="num chg" id="ix1c"></span></span>
+    <span class="t"><span class="label">INDIA VIX</span><b class="num" id="ix2">—</b><span class="num chg" id="ix2c"></span></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="banner" id="pageMsg" hidden></div>
+
+  <div class="top">
+    <section class="card">
+      <div class="quotehead">
+        <span class="sym" id="sym">—</span>
+        <span class="px num" id="px">—</span>
+        <span class="chg num" id="chg"></span>
+        <span class="meta" id="qmeta"></span>
+      </div>
+      <div class="toggles" id="toggles">
+        <label><input type="checkbox" id="t-ema20" checked><span class="sw" style="background:var(--ema20)"></span>EMA 20</label>
+        <label><input type="checkbox" id="t-ema50" checked><span class="sw" style="background:var(--ema50)"></span>EMA 50</label>
+        <label><input type="checkbox" id="t-ema200"><span class="sw" style="background:var(--ema200)"></span>EMA 200</label>
+        <label><input type="checkbox" id="t-st" checked><span class="sw" style="background:var(--up)"></span>SuperTrend</label>
+        <label><input type="checkbox" id="t-bb"><span class="sw" style="background:var(--bb)"></span>Bollinger</label>
+        <label><input type="checkbox" id="t-lv" checked><span class="sw" style="background:var(--down)"></span>SL / Targets</label>
+        <label><input type="checkbox" id="t-vol" checked><span class="sw" style="background:var(--muted)"></span>Volume</label>
+      </div>
+      <div id="chart"></div>
+      <div class="panehead"><span class="label">RSI 14</span><span class="num meta" id="rsiv"></span></div>
+      <div id="rsi" class="pane"></div>
+      <div class="panehead"><span class="label">MACD 12 · 26 · 9</span><span class="num meta" id="macdv"></span></div>
+      <div id="macd" class="pane"></div>
+      <p class="note" id="adjNote"></p>
+    </section>
+
+    <aside class="card verdict" aria-live="polite">
+      <div class="label">AI verdict · daily</div>
+      <div class="pill" id="verdict">—</div>
+      <div><div class="votes" id="votes"></div><div class="meta" id="scoreText" style="margin-top:6px"></div></div>
+      <dl class="levels">
+        <div><dt>Entry</dt><dd class="num" id="lvEntry">—</dd></div>
+        <div><dt>Stop loss</dt><dd class="num sl" id="lvSl">—</dd></div>
+        <div><dt>Target 1</dt><dd class="num tg" id="lvT1">—</dd></div>
+        <div><dt>Target 2</dt><dd class="num tg" id="lvT2">—</dd></div>
+        <div><dt>Trailing SL</dt><dd class="num" id="lvTr">—</dd></div>
+        <div><dt>Qty</dt><dd class="num" id="lvQty">—</dd></div>
+      </dl>
+      <ul class="warn" id="warns"></ul>
+      <div class="plan" id="plan"></div>
+    </aside>
+  </div>
+
+  <div class="split">
+    <section class="card">
+      <h2>Kyun ye signal?</h2>
+      <ul class="reasons" id="reasons"><li class="empty">Stock search karo.</li></ul>
+      <table class="kv num" id="indTable"></table>
+    </section>
+    <section class="card">
+      <h2>Meri position</h2>
+      <form class="row" id="posForm">
+        <input id="bp" type="number" min="0" step="0.05" placeholder="Avg buy price" aria-label="Average buy price">
+        <input id="bq" type="number" min="1" step="1" placeholder="Qty" aria-label="Quantity">
+        <button>Check</button>
+      </form>
+      <div id="posOut" class="empty">Apna buy price aur quantity daalo: HOLD, BOOK PROFIT ya EXIT batayenge.</div>
+      <h2 style="margin-top:18px">Risk settings</h2>
+      <div class="row">
+        <label class="meta">Capital ₹ <input id="cap" type="number" min="1000" step="1000" value="100000"></label>
+        <label class="meta">Risk % <input id="risk" type="number" min="0.25" max="5" step="0.25" value="1"></label>
+      </div>
+      <p class="note">Qty aise nikalti hai ki stop loss lagne par sirf itna % capital jaaye.</p>
+    </section>
+  </div>
+
+  <div class="split">
+    <section class="card">
+      <h2>NIFTY 50 movers</h2>
+      <div class="movers">
+        <div><div class="label">Top gainers</div><ol id="gainers"><li class="empty">Loading…</li></ol></div>
+        <div><div class="label">Top losers</div><ol id="losers"><li class="empty">Loading…</li></ol></div>
+      </div>
+      <p class="note" id="moversMeta"></p>
+    </section>
+    <section class="card">
+      <h2>Watchlist scanner</h2>
+      <form class="row" id="wlForm">
+        <input id="wl" style="flex:1;width:auto" aria-label="Watchlist symbols" placeholder="Comma se alag symbols">
+        <button>Scan</button>
+      </form>
+      <div class="scroll"><table class="scan num" id="scan"></table></div>
+      <p class="note">Row par click karo to poora analysis khulega.</p>
+    </section>
+  </div>
+</main>
+<footer class="wrap">Data: NSE connector (bhavcopy daily history + live quote, market hours 09:15–15:30 IST). Educational tool, SEBI-registered advice nahi.</footer>
+
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+"use strict";
+/* ================= indicator + signal engine (same rules as tracker/signals.py) ================= */
+const SL_ATR = 1.5, T1_R = 1.5, T2_R = 3.0;
+function ema(a, n) { const k = 2 / (n + 1), o = new Array(a.length); o[0] = a[0]; for (let i = 1; i < a.length; i++) o[i] = a[i] * k + o[i - 1] * (1 - k); return o; }
+function wilder(a, n, start = 0) { const o = new Array(a.length).fill(NaN); o[start] = a[start]; for (let i = start + 1; i < a.length; i++) o[i] = (a[i] - o[i - 1]) / n + o[i - 1]; return o; }
+function rsi(c, n = 14) {
+  const g = c.map((v, i) => i ? Math.max(v - c[i - 1], 0) : NaN), l = c.map((v, i) => i ? Math.max(c[i - 1] - v, 0) : NaN);
+  const ag = wilder(g, n, 1), al = wilder(l, n, 1);
+  return c.map((_, i) => i === 0 ? NaN : al[i] === 0 ? 100 : 100 - 100 / (1 + ag[i] / al[i]));
+}
+function atr(h, l, c, n = 14) { const tr = c.map((_, i) => i ? Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1])) : h[i] - l[i]); return wilder(tr, n); }
+function supertrend(h, l, c, n = 10, m = 3) {
+  const a = atr(h, l, c, n), up = [], lo = [], line = new Array(c.length).fill(NaN), dir = new Array(c.length).fill(1);
+  for (let i = 0; i < c.length; i++) { const hl2 = (h[i] + l[i]) / 2; up[i] = hl2 + m * a[i]; lo[i] = hl2 - m * a[i]; }
+  for (let i = 1; i < c.length; i++) {
+    if (c[i - 1] <= up[i - 1]) up[i] = Math.min(up[i], up[i - 1]);
+    if (c[i - 1] >= lo[i - 1]) lo[i] = Math.max(lo[i], lo[i - 1]);
+    dir[i] = dir[i - 1] === 1 ? (c[i] < lo[i] ? -1 : 1) : (c[i] > up[i] ? 1 : -1);
+    line[i] = dir[i] === 1 ? lo[i] : up[i];
+  }
+  return { line, dir };
+}
+function bollinger(c, n = 20, k = 2) {
+  const mid = [], hi = [], lo = [];
+  for (let i = 0; i < c.length; i++) {
+    if (i < n - 1) { mid.push(NaN); hi.push(NaN); lo.push(NaN); continue; }
+    const w = c.slice(i - n + 1, i + 1), m = w.reduce((s, v) => s + v, 0) / n;
+    const sd = Math.sqrt(w.reduce((s, v) => s + (v - m) ** 2, 0) / (n - 1));
+    mid.push(m); hi.push(m + k * sd); lo.push(m - k * sd);
+  }
+  return { mid, hi, lo };
+}
+function analyze(rows) {
+  if (rows.length < 60) throw Object.assign(new Error(`Sirf ${rows.length} trading din ka data hai; analysis ke liye kam se kam 60 chahiye (naya listed stock?)`), { code: "short" });
+  const c = rows.map(r => r.close), h = rows.map(r => r.high), l = rows.map(r => r.low);
+  const I = { ema20: ema(c, 20), ema50: ema(c, 50), ema200: ema(c, 200), rsi: rsi(c), atr: atr(h, l, c) };
+  const m12 = ema(c, 12), m26 = ema(c, 26); I.macd = c.map((_, i) => m12[i] - m26[i]); I.macdSig = ema(I.macd, 9); I.hist = I.macd.map((v, i) => v - I.macdSig[i]);
+  Object.assign(I, { st: supertrend(h, l, c), bb: bollinger(c) });
+  const n = c.length - 1, p = n - 1, px = c[n], vote = (u, d) => u ? 1 : d ? -1 : 0;
+  const votes = [
+    ["Price vs EMA20", vote(px > I.ema20[n], px < I.ema20[n])],
+    ["EMA20 vs EMA50", vote(I.ema20[n] > I.ema50[n], I.ema20[n] < I.ema50[n])],
+    ["MACD histogram", vote(I.hist[n] > 0, I.hist[n] < 0)],
+    ["RSI momentum", vote(I.rsi[n] > 55, I.rsi[n] < 45)],
+    ["SuperTrend", I.st.dir[n]],
+    ["Price vs EMA200", vote(px > I.ema200[n], px < I.ema200[n])],
+  ];
+  const score = votes.reduce((s, v) => s + v[1], 0);
+  const action = score >= 4 ? "STRONG BUY" : score >= 2 ? "BUY" : score <= -4 ? "STRONG SELL" : score <= -2 ? "SELL" : "WAIT";
+  const s = { action, score, votes, price: px, rsi: I.rsi[n], atr: I.atr[n], events: [], warnings: [], entry: null, sl: null, t1: null, t2: null, trail: null };
+  if (I.ema20[p] <= I.ema50[p] && I.ema20[n] > I.ema50[n]) s.events.push("Aaj EMA20 ne EMA50 ko upar kaata (bullish crossover)");
+  if (I.ema20[p] >= I.ema50[p] && I.ema20[n] < I.ema50[n]) s.events.push("Aaj EMA20 ne EMA50 ko neeche kaata (bearish crossover)");
+  if (I.st.dir[p] !== I.st.dir[n]) s.events.push(`SuperTrend abhi ${I.st.dir[n] > 0 ? "UP" : "DOWN"} hua`);
+  if (s.rsi > 75) s.warnings.push("RSI 75 se upar (overbought): upar bhaagte share ke peeche mat bhaago, girawat ka wait karo.");
+  if (s.rsi < 25) s.warnings.push("RSI 25 se neeche (oversold): naya short risky hai, uchhaal aa sakta hai.");
+  const risk = SL_ATR * s.atr;
+  if (action.includes("BUY")) Object.assign(s, { entry: px, sl: px - risk, t1: px + T1_R * risk, t2: px + T2_R * risk, trail: I.st.dir[n] > 0 ? I.st.line[n] : null });
+  if (action.includes("SELL")) Object.assign(s, { entry: px, sl: px + risk, t1: px - T1_R * risk, t2: px - T2_R * risk, trail: I.st.dir[n] < 0 ? I.st.line[n] : null });
+  return { I, s, n };
+}
+function positionSize(capital, riskPct, entry, stop) {
+  const per = Math.abs(entry - stop); if (!(per > 0) || !(entry > 0)) return 0;
+  return Math.max(0, Math.min(Math.floor(capital * riskPct / 100 / per), Math.floor(capital / entry)));
+}
+function reviewPosition(A, buy, qty) {
+  const { I, s, n } = A, risk = SL_ATR * s.atr, initial = buy - risk;
+  const trail = I.st.dir[n] > 0 ? I.st.line[n] : null, stop = trail !== null ? Math.max(initial, trail) : initial;
+  const t1 = buy + T1_R * risk, t2 = buy + T2_R * risk, c = s.price;
+  let advice, why;
+  if (c <= stop) [advice, why] = ["EXIT", "Price stop loss / trailing SL ke neeche hai."];
+  else if (s.score <= -2) [advice, why] = ["EXIT", "Trend bearish ho gaya hai (signal SELL)."];
+  else if (c >= t2) [advice, why] = ["BOOK PROFIT", "Target 2 aa gaya: zyada shares becho, baaki trailing SL ke saath rakho."];
+  else if (c >= t1 || s.rsi > 75) [advice, why] = ["BOOK PARTIAL", "Target 1 aa gaya ya RSI overbought hai: 30–50% shares becho, SL ko buy price par le aao."];
+  else [advice, why] = ["HOLD", "Trend theek hai aur price SL ke upar hai."];
+  return { advice, why, stop, t1, t2, pnl: (c - buy) * qty, pnlPct: (c / buy - 1) * 100 };
+}
+
+/* ================= helpers ================= */
+const $ = id => document.getElementById(id);
+const fmt = (x, d = 2) => (x === null || x === undefined || Number.isNaN(x)) ? "—" : Number(x).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const kind = a => a.includes("BUY") ? "buy" : a.includes("SELL") ? "sell" : "";
+const el = (tag, props = {}, kids = []) => { const e = document.createElement(tag); Object.assign(e, props); for (const k of [].concat(kids)) e.append(k); return e; };
+const SYM_RE = /^[A-Z0-9&\-]{1,20}$/;
+const NIFTY = ["ADANIENT","ADANIPORTS","APOLLOHOSP","ASIANPAINT","AXISBANK","BAJAJ-AUTO","BAJAJFINSV","BAJFINANCE","BEL","BHARTIARTL","CIPLA","COALINDIA","DRREDDY","EICHERMOT","ETERNAL","GRASIM","HCLTECH","HDFCBANK","HDFCLIFE","HINDALCO","HINDUNILVR","ICICIBANK","INDIGO","INFY","ITC","JIOFIN","JPL","JSWSTEEL","KOTAKBANK","LT","M&M","MARUTI","NESTLEIND","NTPC","ONGC","POWERGRID","RELIANCE","SBILIFE","SBIN","SHRIRAMFIN","SUNPHARMA","TATACONSUM","TATASTEEL","TCS","TECHM","TITAN","TRENT","ULTRACEMCO","WIPRO"];
+
+function istNow() { return new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" })); }
+function marketOpen() { const d = istNow(), m = d.getHours() * 60 + d.getMinutes(); return d.getDay() > 0 && d.getDay() < 6 && m >= 555 && m <= 930; }
+function paintMarket() { const o = marketOpen(); $("mktDot").className = "dot" + (o ? " open" : ""); $("mktText").textContent = o ? "NSE open" : "NSE closed"; }
+
+/* Error copy per connector code (each code has its own fix) */
+function errText(e, what) {
+  const srv = e && e.server ? e.server : "NSE connector";
+  switch (e && e.code) {
+    case "short": return e.message;
+    case "needs_reauth": return `${srv} ka login expire ho gaya. claude.ai Settings → Connectors mein reconnect karo.`;
+    case "server_not_connected": case "selection_required": return `${srv} connected nahi hai. claude.ai Settings → Connectors mein add karo, phir page reload karo.`;
+    case "not_in_manifest": case "approval_required": case "consent_required": return `${what}: is page ko ${srv} use karne ki permission nahi mili. Artifact ke Permissions menu se allow karo.`;
+    case "blocked_by_policy": return `${what}: aapke organization ne ye connector tool block kiya hai.`;
+    case "server_unavailable": case "upstream_error": case "rate_limited": return `${what}: NSE server abhi jawab nahi de raha. Thodi der baad Analyze dobara dabao.`;
+    case "tool_error": return `${what}: ${e.message || "symbol nahi mila"}. Symbol check karo (jaise TATASTEEL, HDFCBANK).`;
+    case "not_granted": case "capability_disabled": case "capability_removed": return "Is view mein connectors available nahi hain. Page ko claude.ai par khol kar dekho.";
+    default: return `${what}: ${e && e.message ? e.message : "kuch gadbad hui"}.`;
+  }
+}
+function showMsg(text) { const b = $("pageMsg"); b.replaceChildren(); if (!text) { b.hidden = true; return; } b.append(el("b", { textContent: "Data nahi aaya. " }), text); b.hidden = false; }
+
+/* ================= connector access ================= */
+let mcp = null;
+const SRV = { bhav: "nse-bhavcopy", live: "cm-market" };
+const DAY = 864e5;
+async function call(server, tool, input, cache) {
+  const r = await mcp.callTool(server, tool, input, cache ? { cache } : undefined);
+  return r.payload;
+}
+async function fetchHistory(sym) {
+  // ~9 months of daily candles in three 3-month chunks (enough for EMA200 to settle reasonably)
+  let end = "today", rows = [];
+  for (let i = 0; i < 3; i++) {
+    const p = await call(SRV.bhav, "get_stock_history", { symbol: sym, months: 3, endDate: end }, { staleTime: 3 * 3600e3, gcTime: DAY });
+    rows = rows.concat(Array.isArray(p && p.data) ? p.data : []);
+    if (!p || !p.next_end_date || !(p.data || []).length) break;
+    end = p.next_end_date;
+  }
+  const byDate = new Map();
+  for (const r of rows) if (!r.series || ["EQ", "BE", "SM", "ST"].includes(r.series)) byDate.set(r.date, r);
+  return [...byDate.values()].sort((a, b) => a.date < b.date ? -1 : 1).map(r => ({ time: r.date, open: +r.open, high: +r.high, low: +r.low, close: +r.close, volume: +r.volume }));
+}
+async function adjustForActions(sym, rows) {
+  // Bhavcopy prices are unadjusted; scale candles before a split/bonus ex-date so indicators stay valid
+  let notes = [];
+  try {
+    const p = await call(SRV.bhav, "get_corporate_actions", { symbol: sym }, { staleTime: 12 * 3600e3, gcTime: DAY });
+    for (const a of (p && p.actions) || []) {
+      const f = +a.adjustmentFactor;
+      if (!(f > 0) || f === 1 || !rows.length || a.exDate <= rows[0].time || a.exDate > rows[rows.length - 1].time) continue;
+      for (const r of rows) if (r.time < a.exDate) { r.open *= f; r.high *= f; r.low *= f; r.close *= f; r.volume /= f; }
+      notes.push(`${a.exDate} ke ${String(a.purpose || a.actionType)} ke hisaab se purane prices adjust kiye (factor ${f}).`);
+    }
+  } catch (e) { notes.push("Corporate actions check nahi ho paaye; split/bonus ho to purane prices galat dikh sakte hain."); }
+  return notes;
+}
+
+/* ================= charts ================= */
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let charts = null, S = {}, levelLines = [];
+function chartOpts() {
+  return { autoSize: true, layout: { background: { color: "transparent" }, textColor: css("--muted"), fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
+    grid: { vertLines: { color: css("--line") }, horzLines: { color: css("--line") } }, rightPriceScale: { borderColor: css("--line") },
+    timeScale: { borderColor: css("--line") }, crosshair: { mode: 0 } };
+}
+function buildCharts() {
+  if (!window.LightweightCharts) return false;
+  const LC = window.LightweightCharts;
+  charts = [LC.createChart($("chart"), chartOpts()), LC.createChart($("rsi"), chartOpts()), LC.createChart($("macd"), chartOpts())];
+  const [m, r, d] = charts, line = (c, color, w = 1, style = 0) => c.addLineSeries({ color, lineWidth: w, lineStyle: style, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+  S.c = m.addCandlestickSeries({ upColor: css("--up"), downColor: css("--down"), wickUpColor: css("--up"), wickDownColor: css("--down"), borderVisible: false });
+  S.v = m.addHistogramSeries({ priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
+  m.priceScale("vol").applyOptions({ scaleMargins: { top: .82, bottom: 0 } });
+  S.e20 = line(m, css("--ema20")); S.e50 = line(m, css("--ema50")); S.e200 = line(m, css("--ema200"));
+  S.stU = line(m, css("--up"), 2, 2); S.stD = line(m, css("--down"), 2, 2);
+  S.bbH = line(m, css("--bb"), 1, 1); S.bbM = line(m, css("--bb"), 1, 2); S.bbL = line(m, css("--bb"), 1, 1);
+  S.rsi = line(r, css("--accent"), 1.5); S.rsi.applyOptions({ lastValueVisible: true });
+  S.rsi.createPriceLine({ price: 70, color: css("--down"), lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: "" });
+  S.rsi.createPriceLine({ price: 30, color: css("--up"), lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: "" });
+  S.hist = d.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
+  S.macd = line(d, css("--ema20"), 1.5); S.sig = line(d, css("--ema50"), 1.5);
+  let syncing = false;
+  charts.forEach(c => c.timeScale().subscribeVisibleLogicalRangeChange(rg => {
+    if (syncing || !rg) return; syncing = true; charts.filter(o => o !== c).forEach(o => o.timeScale().setVisibleLogicalRange(rg)); syncing = false;
+  }));
+  return true;
+}
+function restyleCharts() {
+  if (!charts) return;
+  charts.forEach(c => c.applyOptions(chartOpts()));
+  S.c.applyOptions({ upColor: css("--up"), downColor: css("--down"), wickUpColor: css("--up"), wickDownColor: css("--down") });
+  [[S.e20, "--ema20"], [S.e50, "--ema50"], [S.e200, "--ema200"], [S.stU, "--up"], [S.stD, "--down"], [S.bbH, "--bb"], [S.bbM, "--bb"], [S.bbL, "--bb"], [S.rsi, "--accent"], [S.macd, "--ema20"], [S.sig, "--ema50"]].forEach(([s, t]) => s.applyOptions({ color: css(t) }));
+  if (state.A) draw(false);
+}
+const series = (rows, arr, keep = () => true) => rows.map((r, i) => ({ time: r.time, value: arr[i] })).filter((p, i) => Number.isFinite(p.value) && keep(i));
+const on = id => $(id).checked;
+function draw(fit) {
+  if (!charts || !state.A) return;
+  const rows = state.rows, { I, s } = state.A;
+  S.c.setData(rows);
+  const up = css("--up-soft"), dn = css("--down-soft");
+  S.v.setData(on("t-vol") ? rows.map(r => ({ time: r.time, value: r.volume, color: r.close >= r.open ? up : dn })) : []);
+  S.e20.setData(on("t-ema20") ? series(rows, I.ema20) : []);
+  S.e50.setData(on("t-ema50") ? series(rows, I.ema50) : []);
+  S.e200.setData(on("t-ema200") ? series(rows, I.ema200) : []);
+  S.stU.setData(on("t-st") ? series(rows, I.st.line, i => I.st.dir[i] > 0) : []);
+  S.stD.setData(on("t-st") ? series(rows, I.st.line, i => I.st.dir[i] < 0) : []);
+  S.bbH.setData(on("t-bb") ? series(rows, I.bb.hi) : []); S.bbM.setData(on("t-bb") ? series(rows, I.bb.mid) : []); S.bbL.setData(on("t-bb") ? series(rows, I.bb.lo) : []);
+  S.rsi.setData(series(rows, I.rsi));
+  S.macd.setData(series(rows, I.macd)); S.sig.setData(series(rows, I.macdSig));
+  S.hist.setData(rows.map((r, i) => ({ time: r.time, value: I.hist[i], color: I.hist[i] >= 0 ? up : dn })));
+  levelLines.forEach(l => S.c.removePriceLine(l)); levelLines = [];
+  if (on("t-lv")) for (const [p, t, col] of [[s.sl, "SL", "--down"], [s.t1, "T1", "--up"], [s.t2, "T2", "--up"]])
+    if (p !== null) levelLines.push(S.c.createPriceLine({ price: p, color: css(col), lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: t }));
+  if (fit) { charts.forEach(c => c.timeScale().fitContent()); const n = rows.length; charts.forEach(c => c.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 130), to: n + 3 })); }
+}
+
+/* ================= rendering ================= */
+const state = { sym: null, hist: null, rows: null, quote: null, A: null, notes: [], unwatch: null, req: 0 };
+function setChange(node, chg, pct) { node.textContent = `${chg >= 0 ? "▲" : "▼"} ${fmt(Math.abs(chg))} (${fmt(pct)}%)`; node.className = node.className.replace(/\b(up|down)\b/g, "").trim() + (chg >= 0 ? " up" : " down"); }
+function mergeQuote() {
+  // Live quote becomes today's candle (or updates it), then everything is recomputed
+  const rows = state.hist.map(r => ({ ...r })), q = state.quote;
+  if (q && q.lastTradedPrice > 0) {
+    const day = String(q.latestTimestamp || "").slice(0, 10), last = rows[rows.length - 1];
+    const c = { time: day, open: +q.openPrice || +q.lastTradedPrice, high: +q.highPrice || +q.lastTradedPrice, low: +q.lowPrice || +q.lastTradedPrice, close: +q.lastTradedPrice, volume: +q.volume || 0 };
+    if (last && day === last.time) rows[rows.length - 1] = c; else if (last && day > last.time) rows.push(c);
+  }
+  state.rows = rows;
+}
+function recompute(fit) {
+  mergeQuote();
+  try { state.A = analyze(state.rows); } catch (e) { state.A = null; renderShort(e); return; }
+  renderVerdict(); renderAnalysis(); renderPosition(); draw(fit);
+}
+function renderShort(e) {
+  showMsg(errText(e, state.sym)); $("verdict").textContent = "—"; $("verdict").className = "pill";
+  if (charts && state.rows) { S.c.setData(state.rows); charts[0].timeScale().fitContent(); }
+}
+function renderQuoteHead() {
+  const q = state.quote, rows = state.rows || state.hist || [];
+  $("sym").textContent = state.sym || "—";
+  const last = rows[rows.length - 1], prev = rows[rows.length - 2];
+  if (q && q.lastTradedPrice > 0) {
+    $("px").textContent = "₹" + fmt(q.lastTradedPrice); setChange($("chg"), +q.change, +q.perChange);
+    $("qmeta").textContent = `Day ${fmt(q.lowPrice)}–${fmt(q.highPrice)} · 52W ${fmt(q.fiftyTwoWeekLow)}–${fmt(q.fiftyTwoWeekHigh)} · NSE ${q.latestTimestamp || ""}`;
+    $("nseTime").textContent = q.latestTimestamp ? "Last NSE tick " + q.latestTimestamp : "";
+  } else if (last) {
+    $("px").textContent = "₹" + fmt(last.close); if (prev) setChange($("chg"), last.close - prev.close, (last.close / prev.close - 1) * 100);
+    $("qmeta").textContent = `Last close ${last.time} (live quote nahi mila)`;
+  }
+}
+function renderVerdict() {
+  const { s } = state.A, d = $("verdict");
+  d.textContent = s.action; d.className = "pill " + kind(s.action);
+  $("votes").replaceChildren(...s.votes.map(([name, v]) => el("i", { className: v > 0 ? "up" : v < 0 ? "down" : "", title: name })));
+  $("scoreText").textContent = `Score ${s.score > 0 ? "+" : ""}${s.score} / 6 · ${s.action === "WAIT" ? "trend clear nahi, abhi trade mat lo" : s.action.includes("BUY") ? "trend upar ka" : "trend neeche ka"}`;
+  $("lvEntry").textContent = fmt(s.entry); $("lvSl").textContent = fmt(s.sl); $("lvT1").textContent = fmt(s.t1); $("lvT2").textContent = fmt(s.t2); $("lvTr").textContent = fmt(s.trail);
+  const qty = s.entry ? positionSize(+$("cap").value, +$("risk").value, s.entry, s.sl) : 0;
+  $("lvQty").textContent = s.entry ? String(qty) : "—";
+  $("warns").replaceChildren(...s.warnings.map(w => el("li", { textContent: w })));
+  $("plan").textContent = s.action.includes("BUY")
+    ? `Plan: ~${qty} shares ${fmt(s.entry)} par, SL ${fmt(s.sl)} (max loss ≈ ₹${fmt(qty * Math.abs(s.entry - s.sl), 0)}). Target 1 par aadhe becho aur SL ko entry par le aao; baaki Target 2 ya trailing SL tak.`
+    : s.action.includes("SELL")
+      ? "Plan: naya buy mat karo. Holder ho to bounce par halke ho jao ya SL ke neeche exit karo. Short sirf intraday ya futures mein, experienced traders ke liye."
+      : "Plan: WAIT. Indicators ek taraf nahi hain; jab tak score +2 ya −2 tak na jaaye, naya trade mat lo.";
+}
+function renderAnalysis() {
+  const { I, s, n } = state.A;
+  const items = s.votes.map(([name, v]) => el("li", {}, [el("span", { textContent: name }), el("span", { className: "tag " + (v > 0 ? "up" : v < 0 ? "down" : ""), textContent: v > 0 ? "Bullish" : v < 0 ? "Bearish" : "Neutral" })]));
+  for (const ev of s.events) items.push(el("li", {}, [el("span", { textContent: ev }), el("span", { className: "tag", textContent: "Event" })]));
+  $("reasons").replaceChildren(...items);
+  const rows = [["EMA 20", I.ema20[n]], ["EMA 50", I.ema50[n]], ["EMA 200", I.ema200[n]], ["RSI 14", I.rsi[n]], ["MACD / Signal", `${fmt(I.macd[n])} / ${fmt(I.macdSig[n])}`],
+    ["ATR 14", I.atr[n]], ["SuperTrend", `${fmt(I.st.line[n])} ${I.st.dir[n] > 0 ? "↑" : "↓"}`], ["Bollinger (20,2)", `${fmt(I.bb.lo[n])} – ${fmt(I.bb.hi[n])}`], ["Candles", String(state.rows.length)]];
+  $("indTable").replaceChildren(...rows.map(([k, v]) => el("tr", {}, [el("td", { textContent: k }), el("td", { textContent: typeof v === "number" ? fmt(v) : v })])));
+  $("rsiv").textContent = fmt(I.rsi[n], 1); $("macdv").textContent = `${fmt(I.macd[n])} / ${fmt(I.macdSig[n])}`;
+  const notes = state.notes.slice(); if (state.rows.length < 200) notes.push(`EMA200 ke liye 200+ din chahiye, abhi ${state.rows.length} hain, isliye EMA200 thoda kam sateek hai.`);
+  $("adjNote").textContent = notes.join(" ");
+}
+function renderPosition() {
+  const bp = +$("bp").value, bq = +$("bq").value, out = $("posOut");
+  if (!state.A || !(bp > 0 && bq > 0)) return;
+  const r = reviewPosition(state.A, bp, bq);
+  out.className = ""; out.replaceChildren(
+    el("div", { className: "pill " + (r.advice === "EXIT" ? "sell" : r.advice === "HOLD" ? "" : "buy"), textContent: r.advice, style: "font-size:20px" }),
+    el("p", { textContent: r.why }),
+    el("table", { className: "kv num" }, [
+      el("tr", {}, [el("td", { textContent: "P&L" }), el("td", { className: r.pnl >= 0 ? "tg" : "sl", textContent: `₹${fmt(r.pnl, 0)} (${fmt(r.pnlPct)}%)` })]),
+      el("tr", {}, [el("td", { textContent: "Stop loss (trailing)" }), el("td", { textContent: fmt(r.stop) })]),
+      el("tr", {}, [el("td", { textContent: "Target 1 / 2" }), el("td", { textContent: `${fmt(r.t1)} / ${fmt(r.t2)}` })]),
+    ]));
+}
+
+/* ================= load a symbol ================= */
+async function loadSymbol(raw) {
+  const sym = String(raw || "").trim().toUpperCase();
+  if (!SYM_RE.test(sym)) { showMsg("Symbol sirf letters, numbers, & ya - mein likho (jaise TATASTEEL)."); return; }
+  if (!mcp) return;
+  const req = ++state.req;
+  if (state.unwatch) { state.unwatch(); state.unwatch = null; }
+  Object.assign(state, { sym, hist: null, rows: null, quote: null, A: null, notes: [] });
+  store.set("sym", sym); $("q").value = sym; showMsg("");
+  $("sym").textContent = sym; $("px").textContent = "…"; $("chg").textContent = ""; $("qmeta").textContent = "NSE se data aa raha hai…";
+  $("verdict").textContent = "…"; $("verdict").className = "pill";
+  try {
+    const rows = await fetchHistory(sym);
+    if (req !== state.req) return;
+    if (!rows.length) throw Object.assign(new Error(`${sym} ka data nahi mila`), { code: "tool_error", message: `${sym} ka NSE data nahi mila` });
+    state.notes = await adjustForActions(sym, rows);
+    if (req !== state.req) return;
+    state.hist = rows; state.rows = rows;
+    renderQuoteHead(); recompute(true);
+  } catch (e) {
+    if (req !== state.req) return;
+    showMsg(errText(e, sym)); $("verdict").textContent = "—"; $("qmeta").textContent = ""; $("px").textContent = "—"; return;
+  }
+  // Live LTP: refreshes every minute while the page is visible
+  state.unwatch = mcp.watchTool(SRV.live, "cm_get_stock_quote", { symbol: sym }, ev => {
+    if (req !== state.req) return;
+    if (ev.type === "data") {
+      const q = ev.result && ev.result.payload && ev.result.payload.stock;
+      if (q) { state.quote = q; renderQuoteHead(); recompute(false); }
+    } else if (["needs_reauth", "server_not_connected", "not_in_manifest", "blocked_by_policy", "approval_required", "consent_required"].includes(ev.error.code)) {
+      state.quote = null; renderQuoteHead(); $("qmeta").textContent = errText(ev.error, "Live price");
+    }
+  }, { refetchInterval: 60000, cache: { staleTime: 30000, gcTime: 600000 } });
+}
+
+/* ================= market strip, movers, scanner ================= */
+function watchIndex(i, name) {
+  mcp.watchTool(SRV.live, "cm_get_index_quote", { indexName: name }, ev => {
+    if (ev.type !== "data") { if (ev.error && !ev.error.retryable) $("ix" + i).textContent = "n/a"; return; }
+    const x = ev.result.payload && ev.result.payload.index; if (!x) return;
+    $("ix" + i).textContent = fmt(x.last); setChange($("ix" + i + "c"), +x.change, +x.percChange);
+  }, { refetchInterval: 60000, cache: { staleTime: 30000, gcTime: 600000 } });
+}
+function moverItem(m) {
+  const li = el("li", { className: "click", tabIndex: 0 }, [el("span", { textContent: String(m.symbol) }),
+    el("span", { className: "num chg " + (+m.perChange >= 0 ? "up" : "down"), textContent: `${fmt(+m.ltp)} · ${+m.perChange >= 0 ? "+" : ""}${fmt(+m.perChange)}%` })]);
+  const go = () => loadSymbol(m.symbol); li.addEventListener("click", go); li.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+  return li;
+}
+function watchMovers() {
+  mcp.watchTool(SRV.live, "nse_get_market_movers", { indexName: "NIFTY", limit: 5 }, ev => {
+    if (ev.type !== "data") { if (!ev.error.retryable) { $("gainers").replaceChildren(el("li", { className: "empty", textContent: errText(ev.error, "Movers") })); $("losers").replaceChildren(); } return; }
+    const p = ev.result.payload || {};
+    $("gainers").replaceChildren(...(p.gainers || []).map(moverItem));
+    $("losers").replaceChildren(...(p.losers || []).map(moverItem));
+    const t = p.gainersUpdatedAt ? new Date(p.gainersUpdatedAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }) : "";
+    $("moversMeta").textContent = t ? `NSE update ${t} IST · har 5 minute` : "";
+  }, { refetchInterval: 300000, cache: { staleTime: 120000, gcTime: 900000 } });
+}
+async function runScan() {
+  const list = $("wl").value.split(",").map(s => s.trim().toUpperCase()).filter(s => SYM_RE.test(s)).slice(0, 10);
+  store.set("wl", list.join(", "));
+  const head = el("tr", {}, ["Symbol", "Price", "Signal", "Score", "RSI", "SL", "T1"].map(h => el("th", { textContent: h })));
+  const body = list.map(sym => el("tr", { id: "scan-" + sym }, [el("td", { textContent: sym }), el("td", { colSpan: 6, className: "meta", textContent: "loading…" })]));
+  $("scan").replaceChildren(el("thead", {}, head), el("tbody", {}, body));
+  let i = 0;
+  const worker = async () => { while (i < list.length) { const sym = list[i++]; await scanOne(sym); } };
+  await Promise.all([worker(), worker(), worker()]);
+}
+async function scanOne(sym) {
+  const tr = document.getElementById("scan-" + sym); if (!tr) return;
+  try {
+    const rows = await fetchHistory(sym); await adjustForActions(sym, rows);
+    const { s } = analyze(rows);
+    tr.className = "click"; tr.tabIndex = 0;
+    tr.replaceChildren(el("td", { textContent: sym }), el("td", { textContent: fmt(s.price) }),
+      el("td", {}, el("span", { className: "tag " + (kind(s.action) === "buy" ? "up" : kind(s.action) === "sell" ? "down" : ""), textContent: s.action })),
+      el("td", { textContent: (s.score > 0 ? "+" : "") + s.score }), el("td", { textContent: fmt(s.rsi, 1) }), el("td", { textContent: fmt(s.sl) }), el("td", { textContent: fmt(s.t1) }));
+    const go = () => loadSymbol(sym); tr.addEventListener("click", go); tr.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+  } catch (e) { tr.replaceChildren(el("td", { textContent: sym }), el("td", { colSpan: 6, className: "sl", textContent: errText(e, sym) })); }
+}
+
+/* ================= boot ================= */
+$("symList").replaceChildren(...NIFTY.map(s => el("option", { value: s })));
+$("cap").value = store.get("cap", "100000"); $("risk").value = store.get("risk", "1");
+$("wl").value = store.get("wl", "RELIANCE, TCS, INFY, HDFCBANK, SBIN, TATASTEEL, ITC");
+$("q").value = store.get("sym", "RELIANCE");
+paintMarket(); setInterval(paintMarket, 30000);
+const chartsOk = buildCharts();
+if (!chartsOk) showMsg("Chart library load nahi hui; signal aur levels phir bhi dikhenge.");
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", restyleCharts);
+new MutationObserver(restyleCharts).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+document.querySelectorAll("#toggles input").forEach(i => i.addEventListener("change", () => draw(false)));
+$("searchForm").addEventListener("submit", e => { e.preventDefault(); $("bp").value = ""; $("bq").value = ""; $("posOut").className = "empty"; $("posOut").textContent = "Apna buy price aur quantity daalo: HOLD, BOOK PROFIT ya EXIT batayenge."; loadSymbol($("q").value); });
+$("posForm").addEventListener("submit", e => { e.preventDefault(); renderPosition(); });
+$("wlForm").addEventListener("submit", e => { e.preventDefault(); if (mcp) runScan(); });
+["cap", "risk"].forEach(id => $(id).addEventListener("change", () => { store.set(id, $(id).value); if (state.A) renderVerdict(); }));
+
+(async () => {
+  mcp = window.claude && window.claude.use ? await window.claude.use("mcp") : null;
+  if (!mcp) { showMsg("NSE connector is view mein available nahi hai. Ye page claude.ai par kholo jahan NSE connectors connected hon."); $("verdict").textContent = "—"; return; }
+  // Display names can differ per account: pick the connector that actually serves each tool
+  try {
+    const { servers } = await mcp.listTools();
+    for (const s of servers || []) {
+      const names = (s.tools || []).map(t => t.name);
+      if (names.includes("get_stock_history")) SRV.bhav = s.server;
+      if (names.includes("cm_get_stock_quote")) SRV.live = s.server;
+    }
+  } catch {}
+  watchIndex(0, "NIFTY 50"); watchIndex(1, "NIFTY BANK"); watchIndex(2, "INDIA VIX");
+  watchMovers();
+  await loadSymbol($("q").value);
+  runScan();
+})();
+</script>
