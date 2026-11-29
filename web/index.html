@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-Market</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>📈 AI-Market</h1>
+    <form id="search">
+      <input id="q" list="symbols" placeholder="Stock search karo… (e.g. RELIANCE)" autocomplete="off" required>
+      <datalist id="symbols"></datalist>
+      <select id="interval" title="Timeframe"></select>
+      <button>Analyze</button>
+    </form>
+    <div class="status"><span id="market"></span> <span id="updated"></span></div>
+  </header>
+  <div id="demo" class="banner" hidden>⚠️ DEMO DATA — ye asli prices nahi hain (DATA_SOURCE=demo)</div>
+  <div id="error" class="banner error" hidden></div>
+
+  <main>
+    <section class="card quote">
+      <div><div id="sym" class="sym">—</div><div id="price" class="price">—</div><div id="chg"></div></div>
+      <div id="action" class="action">—</div>
+      <dl class="levels">
+        <div><dt>Entry</dt><dd id="entry">—</dd></div>
+        <div><dt>Stop Loss</dt><dd id="sl" class="neg">—</dd></div>
+        <div><dt>Target 1</dt><dd id="t1" class="pos">—</dd></div>
+        <div><dt>Target 2</dt><dd id="t2" class="pos">—</dd></div>
+        <div><dt>Trailing SL</dt><dd id="trail">—</dd></div>
+        <div><dt>Qty (risk-based)</dt><dd id="qty">—</dd></div>
+      </dl>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <label><input type="checkbox" data-ind="ema20" checked> EMA20</label>
+        <label><input type="checkbox" data-ind="ema50" checked> EMA50</label>
+        <label><input type="checkbox" data-ind="ema200" checked> EMA200</label>
+        <label><input type="checkbox" data-ind="st" checked> SuperTrend</label>
+        <label><input type="checkbox" data-ind="levels" checked> SL/Targets</label>
+        <label><input type="checkbox" data-ind="volume" checked> Volume</label>
+        <label class="right">Auto refresh
+          <select id="refresh"><option value="0">Off</option><option value="15">15s</option>
+            <option value="30" selected>30s</option><option value="60">60s</option></select></label>
+      </div>
+      <div id="chart" class="chart"></div>
+      <div class="pane-title">RSI (14)</div><div id="rsi" class="pane"></div>
+      <div class="pane-title">MACD (12, 26, 9)</div><div id="macd" class="pane"></div>
+    </section>
+
+    <div class="grid2">
+      <section class="card">
+        <h2>🤖 Analysis — kyun ye signal?</h2>
+        <div id="score"></div>
+        <ul id="reasons"></ul>
+        <ul id="warnings" class="warn"></ul>
+        <table class="kv" id="indvals"></table>
+      </section>
+
+      <section class="card">
+        <h2>💼 Meri Position</h2>
+        <form id="pos" class="row">
+          <input id="bp" type="number" step="0.05" min="0" placeholder="Avg buy price">
+          <input id="bq" type="number" min="1" placeholder="Qty">
+          <button>Check</button>
+        </form>
+        <div id="posout"></div>
+        <h2>⚙️ Risk</h2>
+        <div class="row">
+          <label>Capital ₹ <input id="cap" type="number" value="100000" min="1000" step="1000"></label>
+          <label>Risk % <input id="risk" type="number" value="1" min="0.25" max="5" step="0.25"></label>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>📋 Watchlist Scanner <small>(row pe click karo)</small></h2>
+      <form id="wl" class="row">
+        <input id="wlin" placeholder="Comma separated symbols">
+        <button>Scan</button>
+      </form>
+      <div class="scroll"><table id="scan" class="table"></table></div>
+    </section>
+
+    <p class="disclaimer">Educational tool. Ye SEBI-registered investment advice nahi hai. Data delayed ho sakta hai.</p>
+  </main>
+
+  <script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

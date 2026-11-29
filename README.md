@@ -9,7 +9,21 @@ streamlit run app.py
 ```
 Browser mein `http://localhost:8501` khulega. Sidebar mein watchlist daalo (e.g. `RELIANCE, TCS, SBIN`), timeframe chuno — page apne aap refresh hota rahega.
 
-## Kya milta hai
+## AI-Market Web App (naya dashboard)
+```bash
+pip install -r requirements.txt
+uvicorn server:app --reload          # live Yahoo data  → http://localhost:8000
+DATA_SOURCE=demo uvicorn server:app  # offline demo data (UI pe DEMO banner dikhega)
+```
+- Search box: koi bhi NSE symbol (RELIANCE, TATASTEEL, JPL…) → price, BUY/SELL/WAIT signal, Entry/SL/Targets, risk-based qty
+- Chart: candles + volume + EMA20/50/200 + SuperTrend + SL/Target lines (checkbox se on/off), RSI aur MACD panes
+- "Kyun ye signal?" — har indicator ka bullish/bearish vote + current values
+- Meri Position: buy price + qty → HOLD / BOOK PARTIAL / EXIT
+- Watchlist scanner: kai stocks ek saath, row click → detail. Auto refresh 15/30/60s
+- API: `/api/analysis/{symbol}?interval=1d`, `/api/scan?symbols=A,B`, `/api/meta`
+- Chart library (TradingView Lightweight Charts 4.2.0, Apache-2.0) `web/vendor/` mein bundled hai — CDN ki zaroorat nahi
+
+## Streamlit app (purana) — kya milta hai
 - **Watchlist scanner** — har stock ka signal (STRONG BUY / BUY / WAIT / SELL / STRONG SELL), SL, targets ek table mein
 - **Chart** — Candles + EMA 20/50/200 + SuperTrend + RSI + MACD, SL/Target lines ke saath
 - **Trade plan** — kitne shares lene hain taaki SL hit hone par sirf aapka chuna hua % (default 1%) capital jaaye
