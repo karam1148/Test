@@ -39,6 +39,21 @@ Score ≥ 4 STRONG BUY · ≥ 2 BUY · ≤ −2 SELL · ≤ −4 STRONG SELL · 
 - Indicator-based signals sideways market mein galat (whipsaw) de sakte hain. Koi bhi strategy 100% accurate nahi hoti.
 - Ye educational tool hai, SEBI-registered investment advice nahi. Pehle paper-trading karke test karein.
 
+## NSE connector se analysis (official NSE data)
+Claude ke saath chat mein NSE MCP connector (`nse-bhavcopy`, `cm-market`) se official NSE data aata hai:
+- `get_stock_history` → daily OHLCV (har call 3 mahine; EMA200 ke liye 200+ din chahiye)
+- `cm_get_stock_quote` → live LTP (market hours 09:15–15:30 IST mein har minute update hota hai)
+
+Claude se poochho *"RELIANCE ka signal batao"* — Claude data fetch karke ye chalayega:
+```bash
+python analyze_nse.py history.json --quote quote.json --capital 100000 --risk 1
+python analyze_nse.py history.csv --buy-price 1300 --qty 20    # apni holding check
+```
+`history.json` = `get_stock_history` ka response (ek ya kai chunks ki list), ya CSV `date,open,high,low,close,volume`.
+T0/odd-lot series rows apne aap hata di jaati hain. NSE prices unadjusted hain — split/bonus ke aas-paas ka data use karne se pehle `get_corporate_actions` check karein.
+
+Note: ye connector Claude ke through chalta hai; Streamlit app (`app.py`) khud Yahoo Finance use karta hai.
+
 ## Tests
 ```bash
 pip install pytest && python -m pytest -q tests
